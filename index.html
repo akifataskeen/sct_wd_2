@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Stopwatch Web App</title>
+  <style>
+    /* Background & font */
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Poppins", sans-serif;
+      background: radial-gradient(circle at top, #0f2027, #203a43, #2c5364);
+      color: #fff;
+    }
+
+    .container {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 20px;
+      padding: 30px;
+      width: 95%;
+      max-width: 600px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(10px);
+    }
+
+    /* Timer Display */
+    #display {
+      font-size: clamp(32px, 8vw, 64px);
+      font-weight: 700;
+      margin-bottom: 20px;
+      color: #00e6ff;
+      text-shadow: 0 0 15px rgba(0, 230, 255, 0.9);
+    }
+
+    /* Buttons */
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      color: white;
+      background: linear-gradient(135deg, #06b6d4, #3b82f6);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 20px rgba(6, 182, 212, 0.6);
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    .btn-start { background: linear-gradient(135deg, #10b981, #059669); }
+    .btn-pause { background: linear-gradient(135deg, #ef4444, #dc2626); }
+    .btn-reset { background: linear-gradient(135deg, #6366f1, #4338ca); }
+    .btn-lap { background: linear-gradient(135deg, #f59e0b, #d97706); }
+
+    /* Lap Section */
+    .laps {
+      max-height: 280px;
+      overflow-y: auto;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      text-align: left;
+    }
+    .lap {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .lap:last-child { border-bottom: none; }
+
+    .fastest { color: #10b981; font-weight: 600; }
+    .slowest { color: #ef4444; font-weight: 600; }
+
+    .empty {
+      color: #9ca3af;
+      font-size: 14px;
+      text-align: center;
+      padding: 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⏱ Stopwatch</h1>
+    <div id="display">00:00.000</div>
+
+    <div class="controls">
+      <button id="startBtn" class="btn-start">Start</button>
+      <button id="pauseBtn" class="btn-pause" disabled>Pause</button>
+      <button id="lapBtn" class="btn-lap" disabled>Lap</button>
+      <button id="resetBtn" class="btn-reset" disabled>Reset</button>
+    </div>
+
+    <div class="laps" id="laps">
+      <div class="empty">No laps yet</div>
+    </div>
+  </div>
+
+  <script>
+    const display = document.getElementById('display');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const lapBtn = document.getElementById('lapBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const lapsEl = document.getElementById('laps');
+
+    let startTime = 0;
+    let elapsed = 0;
+    let timer = null;
+    let laps = [];
+    let running = false;
+
+    function format(ms) {
+      const milliseconds = ms % 1000;
+      const totalSeconds = Math.floor(ms / 1000);
+      const seconds = totalSeconds % 60;
+      const minutes = Math.floor(totalSeconds / 60);
+      return `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}.${String(milliseconds).padStart(3,'0')}`;
+    }
+
+    function update() {
+      const now = Date.now();
+      const diff = now - startTime + elapsed;
+      display.textContent = format(diff);
+    }
+
+    function start() {
+      if (running) return;
+      running = true;
+      startTime = Date.now();
+      timer = setInterval(update, 10);
+      toggleButtons();
+    }
+
+    function pause() {
+      if (!running) return;
+      running = false;
+      clearInterval(timer);
+      elapsed += Date.now() - startTime;
+      toggleButtons();
+    }
+
+    function reset() {
+      running = false;
+      clearInterval(timer);
+      startTime = 0;
+      elapsed = 0;
+      laps = [];
+      display.textContent = "00:00.000";
+      renderLaps();
+      toggleButtons();
+    }
+
+    function lap() {
+      if (!running) return;
+      const now = Date.now();
+      const diff = now - startTime + elapsed;
+      const lapTime = diff;
+      const split = laps.length ? lapTime - laps[laps.length-1].total : lapTime;
+      laps.push({ total: lapTime, split });
+      renderLaps();
+    }
+
+    function renderLaps() {
+      if (laps.length === 0) {
+        lapsEl.innerHTML = '<div class="empty">No laps yet</div>';
+        return;
+      }
+      const fastest = Math.min(...laps.map(l => l.split));
+      const slowest = Math.max(...laps.map(l => l.split));
+
+      lapsEl.innerHTML = laps.map((lap, i) => {
+        let cls = "";
+        if (lap.split === fastest) cls = "fastest";
+        if (lap.split === slowest) cls = "slowest";
+        return `<div class="lap">
+                  <span>Lap ${i+1}</span>
+                  <span class="${cls}">${format(lap.split)}</span>
+                  <span>${format(lap.total)}</span>
+                </div>`;
+      }).join("");
+    }
+
+    function toggleButtons() {
+      startBtn.disabled = running;
+      pauseBtn.disabled = !running;
+      lapBtn.disabled = !running;
+      resetBtn.disabled = running && elapsed === 0;
+    }
+
+    startBtn.onclick = start;
+    pauseBtn.onclick = pause;
+    resetBtn.onclick = reset;
+    lapBtn.onclick = lap;
+  </script>
+</body>
+</html>
